@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>双人激光枪对战</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #a8c46c 0%, #4d6c3b 60%, #253018 100%);
+            font-family: 'Cinzel', 'Arial', serif;
+            overflow: hidden;
+            color: #2f2715;
+        }
+
+        #gameContainer {
+            position: relative;
+            padding: 28px;
+            border-radius: 28px;
+            background: #f3e6c5;
+            border: 8px solid #b78b4a;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.45), inset 0 0 35px rgba(255,255,255,0.35);
+            background-image:
+                radial-gradient(circle at 10px 10px, rgba(0,0,0,0.05) 2px, transparent 0),
+                radial-gradient(circle at 30px 30px, rgba(0,0,0,0.05) 2px, transparent 0);
+            background-size: 40px 40px;
+        }
+
+        #gameCanvas {
+                border: 5px solid #3b2a13;
+                background: linear-gradient(135deg, #cfe398 0%, #b4d07a 50%, #8fb45a 100%);
+            display: block;
+                border-radius: 18px;
+                box-shadow: inset 0 0 25px rgba(0,0,0,0.35);
+        }
+
+        #settingsPanel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            border: 2px solid #00ff00;
+            border-radius: 10px;
+            padding: 30px;
+            color: #00ff00;
+            display: none;
+            z-index: 1000;
+            min-width: 400px;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+        }
+
+        #settingsPanel.active {
+            display: block;
+        }
+
+        #settingsPanel h2 {
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 24px;
+        }
+
+        .setting-item {
+            margin: 20px 0;
+        }
+
+        .setting-item label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .setting-item input[type="range"] {
+            width: 100%;
+            margin: 10px 0;
+        }
+
+        .setting-item span {
+            display: inline-block;
+            margin-left: 10px;
+            font-size: 14px;
+        }
+
+        .setting-item input[type="checkbox"] {
+            margin-right: 8px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        #regenerateWalls {
+            width: 100%;
+            padding: 12px;
+            margin-top: 20px;
+            background: #00ff00;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        #regenerateWalls:hover {
+            background: #00cc00;
+        }
+
+        #gameInfo {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #fff;
+            font-size: 14px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .player-info {
+            margin: 5px 0;
+        }
+
+        .player1 {
+            color: #ffffff;
+        }
+
+        .player2 {
+            color: #ffffff;
+        }
+
+        #startScreen {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top, rgba(255,255,255,0.65), rgba(210,225,255,0.95));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            backdrop-filter: blur(25px);
+            transition: opacity 0.4s ease;
+        }
+
+        .start-content {
+            text-align: center;
+            color: #f5f5f7;
+            padding: 60px 80px;
+            background: rgba(20,20,20,0.55);
+            border-radius: 36px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.35);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .start-content h1 {
+            font-size: 48px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            margin: 20px 0 12px;
+        }
+
+        .start-content p {
+            font-size: 18px;
+            color: rgba(245,245,247,0.75);
+            max-width: 420px;
+            margin: 0 auto 32px;
+            line-height: 1.5;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 999px;
+            background: linear-gradient(120deg, #00f0ff, #ff4dff);
+            color: #000;
+            font-size: 14px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        #startGameBtn {
+            padding: 14px 42px;
+            border-radius: 999px;
+            border: none;
+            background: linear-gradient(120deg, #00f0ff, #00d8a4);
+            color: #000;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 20px 30px rgba(0, 240, 255, 0.25);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        #startGameBtn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 30px 40px rgba(0, 240, 255, 0.35);
+        }
+    </style>
+</head>
+<body>
+    <div id="startScreen">
+        <div class="start-content">
+            <div class="badge">反弹</div>
+            <h1>Reflection</h1>
+            <button id="startGameBtn">开始游戏</button>
+        </div>
+    </div>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        <div id="gameInfo">
+            <div class="player-info player1">玩家1: 生命值: <span id="p1Health">1</span> | 弹药: <span id="p1Ammo">3</span></div>
+            <div class="player-info player2">玩家2: 生命值: <span id="p2Health">1</span> | 弹药: <span id="p2Ammo">3</span></div>
+            <div style="margin-top: 10px; font-size: 12px; color: #888;">按ESC打开设置</div>
+        </div>
+        <div id="settingsPanel">
+            <h2>游戏设置</h2>
+            <div class="setting-item">
+                <label>墙体密度: <span id="wallDensityValue">50</span>%</label>
+                <input type="range" id="wallDensity" min="10" max="80" value="50">
+            </div>
+            <div class="setting-item">
+                <label>转动速度: <span id="rotationSpeedValue">5</span></label>
+                <input type="range" id="rotationSpeed" min="1" max="10" value="5">
+            </div>
+            <div class="setting-item">
+                <label>移动速度: <span id="moveSpeedValue">3</span></label>
+                <input type="range" id="moveSpeed" min="2" max="8" step="0.5" value="3">
+            </div>
+            <div class="setting-item">
+                <label>子弹速度: <span id="bulletSpeedValue">22</span></label>
+                <input type="range" id="bulletSpeed" min="10" max="40" step="1" value="22">
+            </div>
+            <div class="setting-item">
+                <label>地图缩放: <span id="mapScaleValue">100</span>%</label>
+                <input type="range" id="mapScale" min="70" max="130" value="100">
+            </div>
+            <div class="setting-item">
+                <label>
+                    <input type="checkbox" id="mazeMode"> 迷宫模式（横平竖直）
+                </label>
+            </div>
+            <button id="regenerateWalls">刷新墙体位置</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const settingsPanel = document.getElementById('settingsPanel');
+        const startScreen = document.getElementById('startScreen');
+        const startGameBtn = document.getElementById('startGameBtn');
+        const SETTINGS_KEY = 'reflectGameSettings';
+
+        const wallDensitySlider = document.getElementById('wallDensity');
+        const wallDensityValue = document.getElementById('wallDensityValue');
+        const rotationSpeedSlider = document.getElementById('rotationSpeed');
+        const rotationSpeedValue = document.getElementById('rotationSpeedValue');
+        const moveSpeedSlider = document.getElementById('moveSpeed');
+        const moveSpeedValue = document.getElementById('moveSpeedValue');
+        const bulletSpeedSlider = document.getElementById('bulletSpeed');
+        const bulletSpeedValue = document.getElementById('bulletSpeedValue');
+        const mapScaleSlider = document.getElementById('mapScale');
+        const mapScaleValue = document.getElementById('mapScaleValue');
+        const regenerateWallsBtn = document.getElementById('regenerateWalls');
+        const mazeModeCheckbox = document.getElementById('mazeMode');
+
+        // 设置画布大小
+        canvas.width = 1200;
+        canvas.height = 640;
+
+        // 游戏状态
+        let gameRunning = false;
+        let keys = {};
+        let wallDensity = 50;
+        let rotationSpeedMultiplier = 5; // 转动速度倍数（1-10）
+        let moveSpeed = 3; // 玩家移动速度
+        let bulletSpeed = 22; // 子弹速度
+        let mapScale = 1; // 地图缩放
+        let bounceEffects = [];
+        let mazeMode = false; // 迷宫模式开关
+
+        function loadSettings() {
+            try {
+                const raw = localStorage.getItem(SETTINGS_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (err) {
+                console.warn('Failed to load settings', err);
+                return null;
+            }
+        }
+
+        function saveSettings() {
+            const data = {
+                wallDensity,
+                rotationSpeedMultiplier,
+                moveSpeed,
+                bulletSpeed,
+                mapScale: Math.round(mapScale * 100),
+                mazeMode
+            };
+            try {
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
+            } catch (err) {
+                console.warn('Failed to save settings', err);
+            }
+        }
+
+        function clamp(value, min, max) {
+            return Math.min(Math.max(value, min), max);
+        }
+
+        (function applyStoredSettings() {
+            const stored = loadSettings();
+            if (!stored) return;
+
+            if (typeof stored.wallDensity === 'number') {
+                wallDensity = clamp(stored.wallDensity, 10, 80);
+                wallDensitySlider.value = wallDensity;
+                wallDensityValue.textContent = wallDensity;
+            }
+            if (typeof stored.rotationSpeedMultiplier === 'number') {
+                rotationSpeedMultiplier = clamp(stored.rotationSpeedMultiplier, 1, 10);
+                rotationSpeedSlider.value = rotationSpeedMultiplier;
+                rotationSpeedValue.textContent = rotationSpeedMultiplier;
+            }
+            if (typeof stored.moveSpeed === 'number') {
+                moveSpeed = clamp(stored.moveSpeed, 2, 8);
+                moveSpeedSlider.value = moveSpeed;
+                moveSpeedValue.textContent = moveSpeed.toFixed(1).replace(/\.0$/, '');
+            }
+            if (typeof stored.bulletSpeed === 'number') {
+                bulletSpeed = clamp(stored.bulletSpeed, 10, 40);
+                bulletSpeedSlider.value = bulletSpeed;
+                bulletSpeedValue.textContent = bulletSpeed;
+            }
+            if (typeof stored.mapScale === 'number') {
+                const percent = clamp(stored.mapScale, 70, 130);
+                mapScale = percent / 100;
+                mapScaleSlider.value = percent;
+                mapScaleValue.textContent = percent;
+            }
+            if (typeof stored.mazeMode === 'boolean') {
+                mazeMode = stored.mazeMode;
+                mazeModeCheckbox.checked = mazeMode;
+            }
+        })();
+
+        // 玩家类
+        class Player {
+            constructor(x, y, color, controls) {
+                this.x = x;
+                this.y = y;
+                this.radius = 15;
+                this.color = color;
+                this.angle = 0; // 角度（弧度）
+                this.baseSpeed = 3;
+                this.speed = moveSpeed;
+                this.baseRotationSpeed = 0.01; // 基础转动速度
+                this.rotationSpeed = this.baseRotationSpeed * rotationSpeedMultiplier;
+                this.health = 1;
+                this.maxAmmo = 3;
+                this.ammo = 3;
+                this.ammoRegenTime = 2000; // 2秒
+                this.lastAmmoTime = Date.now();
+                this.controls = controls;
+                this.alive = true;
+            }
+
+            update() {
+                if (!this.alive) return;
+
+                // 弹药恢复
+                if (this.ammo < this.maxAmmo) {
+                    const now = Date.now();
+                    if (now - this.lastAmmoTime >= this.ammoRegenTime) {
+                        this.ammo++;
+                        this.lastAmmoTime = now;
+                    }
+                }
+
+                // 更新转动速度
+                this.rotationSpeed = this.baseRotationSpeed * rotationSpeedMultiplier;
+                this.speed = moveSpeed;
+
+                // 旋转
+                if (keys[this.controls.rotateLeft]) {
+                    this.angle -= this.rotationSpeed;
+                }
+                if (keys[this.controls.rotateRight]) {
+                    this.angle += this.rotationSpeed;
+                }
+
+                // 移动
+                let newX = this.x;
+                let newY = this.y;
+
+                if (keys[this.controls.left]) {
+                    newX -= this.speed;
+                }
+                if (keys[this.controls.right]) {
+                    newX += this.speed;
+                }
+                if (keys[this.controls.up]) {
+                    newY -= this.speed;
+                }
+                if (keys[this.controls.down]) {
+                    newY += this.speed;
+                }
+
+                // 边界检测
+                newX = Math.max(this.radius, Math.min(canvas.width - this.radius, newX));
+                newY = Math.max(this.radius, Math.min(canvas.height - this.radius, newY));
+
+                // 滑溜的墙体碰撞检测（允许沿着墙滑动）
+                const collision = this.checkWallCollision(newX, newY);
+                if (!collision) {
+                    this.x = newX;
+                    this.y = newY;
+                } else {
+                    // 尝试只移动X或只移动Y（允许沿着墙滑动）
+                    if (!this.checkWallCollision(newX, this.y)) {
+                        this.x = newX;
+                    }
+                    if (!this.checkWallCollision(this.x, newY)) {
+                        this.y = newY;
+                    }
+                }
+
+                // 射击
+                if (keys[this.controls.shoot] && this.ammo > 0) {
+                    this.shoot();
+                }
+            }
+
+            checkWallCollision(x, y) {
+                for (let wall of walls) {
+                    if (circlePolygonCollision(x, y, this.radius, wall)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            shoot() {
+                if (this.ammo > 0) {
+                    bullets.push(new Laser(
+                        this.x + Math.cos(this.angle) * (this.radius + 5),
+                        this.y + Math.sin(this.angle) * (this.radius + 5),
+                        this.angle,
+                        this.color,
+                        this
+                    ));
+                    this.ammo--;
+                }
+            }
+
+            draw() {
+                if (!this.alive) return;
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // 绘制玩家身体
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 绘制枪口方向
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(this.radius, 0);
+                ctx.lineTo(this.radius + 20, 0);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            takeDamage(damage) {
+                this.health -= damage;
+                if (this.health <= 0) {
+                    this.health = 0;
+                    this.alive = false;
+                }
+            }
+        }
+
+        // 激光类（有速度的子弹）
+        class Laser {
+            constructor(startX, startY, angle, color, shooter) {
+                this.x = startX;
+                this.y = startY;
+                this.angle = angle;
+                this.color = color;
+                this.shooter = shooter; // 发射者，避免击中自己
+                this.createdTime = Date.now();
+                this.trailDuration = 2000; // 2秒残影
+                this.speed = bulletSpeed; // 子弹速度（像素/帧）
+                this.alive = true;
+                this.radius = 3;
+                this.path = [];
+                this.maxTrailPoints = 60;
+                this.addPathPoint(startX, startY);
+                this.dirX = Math.cos(angle);
+                this.dirY = Math.sin(angle);
+                this.bounces = 0;
+                this.maxBounces = 20;
+            }
+
+            addPathPoint(x, y) {
+                this.path.push({ x, y });
+                if (this.path.length > this.maxTrailPoints) {
+                    this.path.shift();
+                }
+            }
+
+            addPathBreak() {
+                this.path.push({ break: true });
+                if (this.path.length > this.maxTrailPoints) {
+                    this.path.shift();
+                }
+            }
+
+            handleSurfaceHit(hitResult) {
+                this.addPathPoint(hitResult.x, hitResult.y);
+                this.addPathBreak();
+                const dot = this.dirX * hitResult.normalX + this.dirY * hitResult.normalY;
+                this.dirX = this.dirX - 2 * dot * hitResult.normalX;
+                this.dirY = this.dirY - 2 * dot * hitResult.normalY;
+                const dirLen = Math.sqrt(this.dirX * this.dirX + this.dirY * this.dirY) || 1;
+                this.dirX /= dirLen;
+                this.dirY /= dirLen;
+                const surfaceOffset = this.radius;
+                this.x = hitResult.x + hitResult.normalX * surfaceOffset;
+                this.y = hitResult.y + hitResult.normalY * surfaceOffset;
+                addBounceEffect(hitResult.x, hitResult.y, this.color);
+                this.bounces++;
+                if (this.bounces >= this.maxBounces) {
+                    this.alive = false;
+                    return false;
+                }
+                return true;
+            }
+
+            update() {
+                if (!this.alive) return false;
+
+                const containmentHit = findWallContainment(this.x, this.y, this.radius);
+                if (containmentHit) {
+                    if (!this.handleSurfaceHit(containmentHit)) {
+                        return false;
+                    }
+                } else {
+                    // 移动子弹
+                    const nextX = this.x + this.dirX * this.speed;
+                    const nextY = this.y + this.dirY * this.speed;
+                    
+                    // 检查与墙体和边界的碰撞
+                    const wallHit = raycastWalls(this.x, this.y, nextX, nextY, this.radius);
+                    const boundaryHit = raycastBoundaries(this.x, this.y, nextX, nextY, this.radius);
+                    let hitResult = null;
+
+                    if (wallHit && boundaryHit) {
+                        hitResult = wallHit.t < boundaryHit.t ? wallHit : boundaryHit;
+                    } else if (wallHit) {
+                        hitResult = wallHit;
+                    } else if (boundaryHit) {
+                        hitResult = boundaryHit;
+                    }
+
+                    if (hitResult) {
+                        if (!this.handleSurfaceHit(hitResult)) {
+                            return false;
+                        }
+                    } else {
+                        this.x = nextX;
+                        this.y = nextY;
+                    }
+                }
+                
+                // 检查玩家碰撞
+                    for (let player of players) {
+                        if (player.alive && player !== this.shooter) {
+                        const dx = this.x - player.x;
+                        const dy = this.y - player.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance < player.radius) {
+                            player.takeDamage(1);
+                            this.alive = false;
+                            return false;
+                        }
+                    }
+                }
+                this.addPathPoint(this.x, this.y);
+                
+                // 检查是否应该移除（残影时间结束）
+                return Date.now() - this.createdTime < this.trailDuration;
+            }
+
+            draw() {
+                if (!this.alive && this.path.length === 0) return;
+
+                ctx.save();
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                
+                // 绘制子弹路径（带渐变透明度）
+                let prevPoint = null;
+                for (let i = 0; i < this.path.length; i++) {
+                    const elapsed = Date.now() - this.createdTime;
+                    const pathAge = (this.path.length - 1 - i) * (1000 / 60); // 假设60fps
+                    const alpha = Math.max(0, 1 - (elapsed - pathAge) / this.trailDuration);
+
+                    const point = this.path[i];
+                    if (point.break) {
+                        prevPoint = null;
+                        continue;
+                    }
+
+                    if (alpha > 0 && prevPoint) {
+                        ctx.globalAlpha = alpha;
+                    ctx.beginPath();
+                        ctx.moveTo(prevPoint.x, prevPoint.y);
+                        ctx.lineTo(point.x, point.y);
+                    ctx.stroke();
+                }
+                
+                    prevPoint = point;
+                }
+                
+                // 绘制当前子弹位置
+                if (this.alive) {
+                    ctx.globalAlpha = 1;
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                ctx.restore();
+            }
+        }
+
+        // 墙体类（窄多边形）
+        class Wall {
+            constructor(x1, y1, x2, y2, options = {}) {
+                this.x1 = x1;
+                this.y1 = y1;
+                this.x2 = x2;
+                this.y2 = y2;
+                this.centerX = (x1 + x2) / 2;
+                this.centerY = (y1 + y2) / 2;
+                // 多边形厚度
+                this.thickness = options.thickness || 14;
+                this.useJitter = options.jitter !== undefined ? options.jitter : true;
+                // 计算线条的方向向量和长度
+                this.dx = x2 - x1;
+                this.dy = y2 - y1;
+                this.length = Math.sqrt(this.dx * this.dx + this.dy * this.dy);
+                // 归一化方向向量
+                if (this.length > 0) {
+                    this.nx = this.dx / this.length;
+                    this.ny = this.dy / this.length;
+                } else {
+                    this.nx = 0;
+                    this.ny = 0;
+                }
+                // 垂直方向向量（用于碰撞检测）
+                this.perpX = -this.ny;
+                this.perpY = this.nx;
+                // 构建多边形
+                this.vertices = this.createPolygon();
+                this.edges = this.createEdges();
+            }
+
+            draw() {
+                if (!this.vertices.length) return;
+                const grad = ctx.createLinearGradient(this.x1, this.y1, this.x2, this.y2);
+                grad.addColorStop(0, '#6d5a35');
+                grad.addColorStop(0.5, '#8a7040');
+                grad.addColorStop(1, '#6d5a35');
+                ctx.save();
+                ctx.fillStyle = grad;
+                ctx.strokeStyle = '#2e2414';
+                ctx.lineWidth = 2;
+                ctx.shadowColor = 'rgba(0,0,0,0.35)';
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                for (let i = 0; i < this.vertices.length; i++) {
+                    const point = this.vertices[i];
+                    if (i === 0) {
+                        ctx.moveTo(point.x, point.y);
+                    } else {
+                        ctx.lineTo(point.x, point.y);
+                    }
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            createPolygon() {
+                if (this.length === 0) {
+                    return [];
+                }
+                const halfThickness = this.thickness / 2;
+                if (!this.useJitter) {
+                    const offsetX = this.perpX * halfThickness;
+                    const offsetY = this.perpY * halfThickness;
+                    return [
+                        { x: this.x1 + offsetX, y: this.y1 + offsetY },
+                        { x: this.x2 + offsetX, y: this.y2 + offsetY },
+                        { x: this.x2 - offsetX, y: this.y2 - offsetY },
+                        { x: this.x1 - offsetX, y: this.y1 - offsetY }
+                    ];
+                }
+                const jitter = halfThickness * 0.4;
+                const segments = Math.max(2, Math.floor(this.length / 80));
+                const leftSide = [];
+                const rightSide = [];
+
+                for (let i = 0; i <= segments; i++) {
+                    const t = i / segments;
+                    const alongX = this.x1 + this.dx * t;
+                    const alongY = this.y1 + this.dy * t;
+                    const offset = (Math.random() - 0.5) * jitter;
+                    const offsetX = this.perpX * (halfThickness + offset);
+                    const offsetY = this.perpY * (halfThickness + offset);
+                    leftSide.push({
+                        x: alongX + offsetX,
+                        y: alongY + offsetY
+                    });
+                    rightSide.push({
+                        x: alongX - offsetX,
+                        y: alongY - offsetY
+                    });
+                }
+
+                return leftSide.concat(rightSide.reverse());
+            }
+
+            createEdges() {
+                const edges = [];
+                if (!this.vertices.length) return edges;
+                for (let i = 0; i < this.vertices.length; i++) {
+                    const start = this.vertices[i];
+                    const end = this.vertices[(i + 1) % this.vertices.length];
+                    const dx = end.x - start.x;
+                    const dy = end.y - start.y;
+                    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+                    let nx = dy / len;
+                    let ny = -dx / len;
+                    // 确保法线朝外
+                    const midX = (start.x + end.x) / 2;
+                    const midY = (start.y + end.y) / 2;
+                    const toCenterX = this.centerX - midX;
+                    const toCenterY = this.centerY - midY;
+                    const dot = nx * toCenterX + ny * toCenterY;
+                    if (dot > 0) {
+                        nx = -nx;
+                        ny = -ny;
+                    }
+                    edges.push({ start, end, nx, ny, dx, dy });
+                }
+                return edges;
+            }
+        }
+
+        function closestPointOnSegment(px, py, x1, y1, x2, y2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lengthSq = dx * dx + dy * dy;
+            if (lengthSq === 0) return { x: x1, y: y1 };
+            let t = ((px - x1) * dx + (py - y1) * dy) / lengthSq;
+            t = Math.max(0, Math.min(1, t));
+            return { x: x1 + dx * t, y: y1 + dy * t };
+        }
+
+        function pointInPolygon(x, y, vertices) {
+            let inside = false;
+            for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+                const xi = vertices[i].x, yi = vertices[i].y;
+                const xj = vertices[j].x, yj = vertices[j].y;
+                const intersect = ((yi > y) !== (yj > y)) &&
+                    (x < (xj - xi) * (y - yi) / (yj - yi + 0.00001) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function circlePolygonCollision(cx, cy, radius, wall) {
+            if (!wall.vertices || wall.vertices.length === 0) return false;
+            for (let edge of wall.edges) {
+                const closest = closestPointOnSegment(cx, cy, edge.start.x, edge.start.y, edge.end.x, edge.end.y);
+                const dx = cx - closest.x;
+                const dy = cy - closest.y;
+                if (dx * dx + dy * dy <= radius * radius) {
+                    return true;
+                }
+            }
+            return pointInPolygon(cx, cy, wall.vertices);
+        }
+
+        function addBounceEffect(x, y, color) {
+            const particles = [];
+            for (let i = 0; i < 8; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 0.5 + Math.random() * 1.5;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    start: Date.now(),
+                    duration: 250 + Math.random() * 200,
+                    size: 2 + Math.random() * 2,
+                    alpha: 1
+                });
+            }
+            bounceEffects.push({ color, particles });
+        }
+
+        function updateBounceEffects() {
+            const now = Date.now();
+            bounceEffects = bounceEffects.filter(effect => {
+                effect.particles = effect.particles.filter(p => {
+                    const elapsed = now - p.start;
+                    if (elapsed > p.duration) {
+                        return false;
+                    }
+                    const progress = elapsed / p.duration;
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vx *= 0.96;
+                    p.vy *= 0.96;
+                    p.alpha = 1 - progress;
+                    p.size *= 0.97;
+                    return true;
+                });
+                return effect.particles.length > 0;
+            });
+        }
+
+        function drawBounceEffects() {
+            ctx.save();
+            for (let effect of bounceEffects) {
+                for (let particle of effect.particles) {
+                    ctx.globalAlpha = particle.alpha;
+                    ctx.fillStyle = effect.color;
+                    ctx.beginPath();
+                    ctx.arc(particle.x, particle.y, Math.max(0.5, particle.size), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+
+        function findWallContainment(x, y, radius = 0) {
+            for (let wall of walls) {
+                if (!wall.vertices || wall.vertices.length === 0) continue;
+                let closestEdge = null;
+                let closestPoint = null;
+                let minDistSq = Infinity;
+                for (let edge of wall.edges) {
+                    const point = closestPointOnSegment(x, y, edge.start.x, edge.start.y, edge.end.x, edge.end.y);
+                    const dx = x - point.x;
+                    const dy = y - point.y;
+                    const distSq = dx * dx + dy * dy;
+                    if (distSq < minDistSq) {
+                        minDistSq = distSq;
+                        closestEdge = edge;
+                        closestPoint = point;
+                    }
+                }
+                const inside = pointInPolygon(x, y, wall.vertices);
+                if (inside || minDistSq < radius * radius) {
+                    return {
+                        x: closestPoint.x,
+                        y: closestPoint.y,
+                        normalX: closestEdge.nx,
+                        normalY: closestEdge.ny
+                    };
+                }
+            }
+            return null;
+        }
+
+        function raycastWalls(startX, startY, endX, endY, radius = 0) {
+            let closestHit = null;
+            const rayDx = endX - startX;
+            const rayDy = endY - startY;
+            const rayLength = Math.sqrt(rayDx * rayDx + rayDy * rayDy);
+            if (rayLength === 0) return null;
+
+            for (let wall of walls) {
+                if (!wall.edges) continue;
+                for (let edge of wall.edges) {
+                    const startXOffset = edge.start.x + edge.nx * radius;
+                    const startYOffset = edge.start.y + edge.ny * radius;
+                    const endXOffset = edge.end.x + edge.nx * radius;
+                    const endYOffset = edge.end.y + edge.ny * radius;
+                    const edgeDx = endXOffset - startXOffset;
+                    const edgeDy = endYOffset - startYOffset;
+                    const denom = rayDx * edgeDy - rayDy * edgeDx;
+                    if (Math.abs(denom) < 0.0001) continue;
+
+                    const diffX = startXOffset - startX;
+                    const diffY = startYOffset - startY;
+                    const t = (diffX * edgeDy - diffY * edgeDx) / denom;
+                    const u = (diffX * rayDy - diffY * rayDx) / denom;
+
+                    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+                        if (!closestHit || t < closestHit.t) {
+                            const hitX = startX + rayDx * t;
+                            const hitY = startY + rayDy * t;
+                            let normalX = edge.nx;
+                            let normalY = edge.ny;
+                            const dirX = rayDx / rayLength;
+                            const dirY = rayDy / rayLength;
+                            const dot = dirX * normalX + dirY * normalY;
+                            if (dot > 0) {
+                                normalX = -normalX;
+                                normalY = -normalY;
+                            }
+                            closestHit = { x: hitX, y: hitY, normalX, normalY, t };
+                        }
+                    }
+                }
+            }
+
+            return closestHit;
+        }
+
+        function raycastBoundaries(startX, startY, endX, endY, radius = 0) {
+            let closestHit = null;
+            const rayDx = endX - startX;
+            const rayDy = endY - startY;
+            const rayLength = Math.sqrt(rayDx * rayDx + rayDy * rayDy);
+            if (rayLength === 0) return null;
+
+            const boundaryEdges = [
+                { start: { x: 0, y: 0 }, end: { x: canvas.width, y: 0 }, normalX: 0, normalY: 1 }, // 上
+                { start: { x: canvas.width, y: 0 }, end: { x: canvas.width, y: canvas.height }, normalX: -1, normalY: 0 }, // 右
+                { start: { x: canvas.width, y: canvas.height }, end: { x: 0, y: canvas.height }, normalX: 0, normalY: -1 }, // 下
+                { start: { x: 0, y: canvas.height }, end: { x: 0, y: 0 }, normalX: 1, normalY: 0 } // 左
+            ];
+
+            for (let edge of boundaryEdges) {
+                const startXOffset = edge.start.x + edge.normalX * radius;
+                const startYOffset = edge.start.y + edge.normalY * radius;
+                const endXOffset = edge.end.x + edge.normalX * radius;
+                const endYOffset = edge.end.y + edge.normalY * radius;
+                const edgeDx = endXOffset - startXOffset;
+                const edgeDy = endYOffset - startYOffset;
+                const denom = rayDx * edgeDy - rayDy * edgeDx;
+                if (Math.abs(denom) < 0.0001) continue;
+                const diffX = startXOffset - startX;
+                const diffY = startYOffset - startY;
+                const t = (diffX * edgeDy - diffY * edgeDx) / denom;
+                const u = (diffX * rayDy - diffY * rayDx) / denom;
+                if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+                    if (!closestHit || t < closestHit.t) {
+                        closestHit = {
+                            x: startX + rayDx * t,
+                            y: startY + rayDy * t,
+                            normalX: edge.normalX,
+                            normalY: edge.normalY,
+                            t
+                        };
+                    }
+                }
+            }
+
+            return closestHit;
+        }
+
+        // 生成墙体（线条）
+        function generateWalls() {
+            walls = [];
+            const playerRadius = 15;
+            const minGap = playerRadius * 2 + 15; // 最小间隙，确保玩家可以通过（直径+15像素余量）
+            const lineLength = 80; // 线条长度
+            
+            if (mazeMode) {
+                // 迷宫模式：生成横平竖直的迷宫
+                generateMazeWalls(minGap);
+            } else {
+                // 普通模式：随机角度线条
+                const maxLines = Math.floor((canvas.width * canvas.height) / (lineLength * minGap));
+                const lineCount = Math.floor(maxLines * (wallDensity / 100));
+
+                const safeZones = [
+                    { x: players[0].x, y: players[0].y, radius: 100 },
+                    { x: players[1].x, y: players[1].y, radius: 100 }
+                ];
+
+                let placed = 0;
+                let attempts = 0;
+                const maxAttempts = lineCount * 50;
+
+                while (placed < lineCount && attempts < maxAttempts) {
+                    attempts++;
+                    
+                    const angle = Math.random() * Math.PI * 2;
+                    const centerX = Math.random() * canvas.width;
+                    const centerY = Math.random() * canvas.height;
+                    
+                    const halfLength = lineLength / 2;
+                    const x1 = centerX - Math.cos(angle) * halfLength;
+                    const y1 = centerY - Math.sin(angle) * halfLength;
+                    const x2 = centerX + Math.cos(angle) * halfLength;
+                    const y2 = centerY + Math.sin(angle) * halfLength;
+                    
+                    if (x1 < 0 || x1 > canvas.width || x2 < 0 || x2 > canvas.width ||
+                        y1 < 0 || y1 > canvas.height || y2 < 0 || y2 > canvas.height) {
+                        continue;
+                    }
+
+                    let inSafeZone = false;
+                    for (let zone of safeZones) {
+                        const dist = Math.sqrt(
+                            Math.pow((x1 + x2) / 2 - zone.x, 2) + 
+                            Math.pow((y1 + y2) / 2 - zone.y, 2)
+                        );
+                        if (dist < zone.radius) {
+                            inSafeZone = true;
+                            break;
+                        }
+                    }
+                    
+                    if (inSafeZone) continue;
+
+                    let tooClose = false;
+                    const newLineCenterX = (x1 + x2) / 2;
+                    const newLineCenterY = (y1 + y2) / 2;
+                    
+                    for (let wall of walls) {
+                        const wallCenterX = (wall.x1 + wall.x2) / 2;
+                        const wallCenterY = (wall.y1 + wall.y2) / 2;
+                        const centerDist = Math.sqrt(
+                            Math.pow(newLineCenterX - wallCenterX, 2) + 
+                            Math.pow(newLineCenterY - wallCenterY, 2)
+                        );
+                        
+                        if (centerDist < minGap) {
+                            tooClose = true;
+                            break;
+                        }
+                        
+                        // 检查线段间最短距离
+                        for (let testX of [x1, x2]) {
+                            for (let testY of [y1, y2]) {
+                                const dx = testX - wall.x1;
+                                const dy = testY - wall.y1;
+                                const t = Math.max(0, Math.min(1, (dx * wall.nx + dy * wall.ny) / wall.length));
+                                const closestX = wall.x1 + t * wall.dx;
+                                const closestY = wall.y1 + t * wall.dy;
+                                const dist = Math.sqrt(
+                                    Math.pow(testX - closestX, 2) + 
+                                    Math.pow(testY - closestY, 2)
+                                );
+                                if (dist < minGap) {
+                                    tooClose = true;
+                                    break;
+                                }
+                            }
+                            if (tooClose) break;
+                        }
+                        if (tooClose) break;
+                    }
+
+                    if (!tooClose) {
+                        walls.push(new Wall(x1, y1, x2, y2));
+                        placed++;
+                    }
+                }
+            }
+        }
+
+        // 生成迷宫墙体（横平竖直，使用递归回溯确保连通性）
+        function generateMazeWalls(minGap) {
+            const cellSize = minGap + 20; // 网格大小
+            const cols = Math.floor(canvas.width / cellSize);
+            const rows = Math.floor(canvas.height / cellSize);
+            
+            // 确保玩家起始位置周围没有墙体
+            const safeZones = [
+                { x: players[0].x, y: players[0].y, radius: 100 },
+                { x: players[1].x, y: players[1].y, radius: 100 }
+            ];
+
+            // 使用递归回溯算法生成迷宫
+            const visited = Array(rows).fill(null).map(() => Array(cols).fill(false));
+            const wallGrid = {
+                horizontal: Array(rows + 1).fill(null).map(() => Array(cols).fill(true)),
+                vertical: Array(rows).fill(null).map(() => Array(cols + 1).fill(true))
+            };
+            
+            // 递归回溯函数
+            function carvePath(row, col) {
+                visited[row][col] = true;
+                const directions = [
+                    { dr: -1, dc: 0, wall: 'top' },
+                    { dr: 1, dc: 0, wall: 'bottom' },
+                    { dr: 0, dc: -1, wall: 'left' },
+                    { dr: 0, dc: 1, wall: 'right' }
+                ];
+                
+                // 随机打乱方向
+                for (let i = directions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [directions[i], directions[j]] = [directions[j], directions[i]];
+                }
+                
+                for (let dir of directions) {
+                    const newRow = row + dir.dr;
+                    const newCol = col + dir.dc;
+                    
+                    if (newRow >= 0 && newRow < rows && newCol >= 0 && newCol < cols && !visited[newRow][newCol]) {
+                        // 移除墙
+                        if (dir.wall === 'top') {
+                            wallGrid.horizontal[row][col] = false;
+                        } else if (dir.wall === 'bottom') {
+                            wallGrid.horizontal[row + 1][col] = false;
+                        } else if (dir.wall === 'left') {
+                            wallGrid.vertical[row][col] = false;
+                        } else if (dir.wall === 'right') {
+                            wallGrid.vertical[row][col + 1] = false;
+                        }
+                        
+                        carvePath(newRow, newCol);
+                    }
+                }
+            }
+            
+            // 从随机位置开始
+            const startRow = Math.floor(Math.random() * rows);
+            const startCol = Math.floor(Math.random() * cols);
+            carvePath(startRow, startCol);
+            
+            // 根据密度移除部分墙体
+            const wallDensityValue = wallDensity / 100;
+            
+            // 生成水平墙体
+            for (let row = 0; row <= rows; row++) {
+                const y = row * cellSize;
+                for (let col = 0; col < cols; col++) {
+                    // 如果墙存在（未被移除）或者随机决定保留
+                    if (row < rows + 1 && col < cols && (wallGrid.horizontal[row][col] || Math.random() < wallDensityValue)) {
+                        const x1 = col * cellSize;
+                        const x2 = (col + 1) * cellSize;
+                        
+                        // 检查是否在安全区域
+                        let inSafeZone = false;
+                        for (let zone of safeZones) {
+                            const dist = Math.abs(y - zone.y);
+                            if (dist < zone.radius && 
+                                (x1 + x2) / 2 > zone.x - zone.radius && 
+                                (x1 + x2) / 2 < zone.x + zone.radius) {
+                                inSafeZone = true;
+                                break;
+                            }
+                        }
+                        
+                        if (!inSafeZone) {
+                            walls.push(new Wall(x1, y, x2, y, { jitter: false }));
+                        }
+                    }
+                }
+            }
+            
+            // 生成垂直墙体
+            for (let col = 0; col <= cols; col++) {
+                const x = col * cellSize;
+                for (let row = 0; row < rows; row++) {
+                    // 如果墙存在（未被移除）或者随机决定保留
+                    if (row < rows && col < cols + 1 && (wallGrid.vertical[row][col] || Math.random() < wallDensityValue)) {
+                        const y1 = row * cellSize;
+                        const y2 = (row + 1) * cellSize;
+                        
+                        // 检查是否在安全区域
+                        let inSafeZone = false;
+                        for (let zone of safeZones) {
+                            const dist = Math.abs(x - zone.x);
+                            if (dist < zone.radius && 
+                                (y1 + y2) / 2 > zone.y - zone.radius && 
+                                (y1 + y2) / 2 < zone.y + zone.radius) {
+                                inSafeZone = true;
+                                break;
+                            }
+                        }
+                        
+                        if (!inSafeZone) {
+                            walls.push(new Wall(x, y1, x, y2, { jitter: false }));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 初始化玩家（交换位置）
+        const players = [
+            new Player(canvas.width - 100, 100, '#0b3d91', {
+                left: 'KeyL',
+                right: 'Quote',
+                up: 'KeyP',
+                down: 'Semicolon',
+                shoot: 'ShiftRight',
+                rotateLeft: 'KeyO',
+                rotateRight: 'BracketLeft'
+            }),
+            new Player(100, canvas.height - 100, '#8b1e3f', {
+                left: 'KeyA',
+                right: 'KeyD',
+                up: 'KeyW',
+                down: 'KeyS',
+                shoot: 'KeyV',
+                rotateLeft: 'KeyQ',
+                rotateRight: 'KeyE'
+            })
+        ];
+
+        let walls = [];
+        let bullets = [];
+
+        // 初始化墙体
+        generateWalls();
+
+        startGameBtn.addEventListener('click', () => {
+            startScreen.style.opacity = '0';
+            startScreen.style.pointerEvents = 'none';
+            setTimeout(() => {
+                startScreen.style.display = 'none';
+            }, 450);
+            gameRunning = true;
+        });
+
+        // 键盘事件
+        document.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (e.code === 'Escape') {
+                e.preventDefault();
+                settingsPanel.classList.toggle('active');
+                gameRunning = !settingsPanel.classList.contains('active');
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // 设置面板事件
+        wallDensitySlider.addEventListener('input', (e) => {
+            wallDensity = parseInt(e.target.value);
+            wallDensityValue.textContent = wallDensity;
+            // 实时更新墙体
+            generateWalls();
+            saveSettings();
+        });
+
+        rotationSpeedSlider.addEventListener('input', (e) => {
+            rotationSpeedMultiplier = parseInt(e.target.value);
+            rotationSpeedValue.textContent = rotationSpeedMultiplier;
+            // 更新所有玩家的转动速度
+            for (let player of players) {
+                player.rotationSpeed = player.baseRotationSpeed * rotationSpeedMultiplier;
+            }
+            saveSettings();
+        });
+
+        moveSpeedSlider.addEventListener('input', (e) => {
+            moveSpeed = parseFloat(e.target.value);
+            moveSpeedValue.textContent = moveSpeed.toFixed(1).replace(/\.0$/, '');
+            saveSettings();
+        });
+
+        bulletSpeedSlider.addEventListener('input', (e) => {
+            bulletSpeed = parseFloat(e.target.value);
+            bulletSpeedValue.textContent = bulletSpeed;
+            saveSettings();
+        });
+
+        mapScaleSlider.addEventListener('input', (e) => {
+            mapScale = parseInt(e.target.value, 10) / 100;
+            mapScaleValue.textContent = e.target.value;
+            generateWalls();
+            saveSettings();
+        });
+
+        mazeModeCheckbox.addEventListener('change', (e) => {
+            mazeMode = e.target.checked;
+            generateWalls();
+            saveSettings();
+        });
+
+        regenerateWallsBtn.addEventListener('click', () => {
+            generateWalls();
+        });
+
+        // 游戏循环
+        function gameLoop() {
+            if (!gameRunning) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+
+            // 清空画布
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.fillStyle = '#dceba5';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const offsetX = canvas.width * (1 - mapScale) / 2;
+            const offsetY = canvas.height * (1 - mapScale) / 2;
+            ctx.save();
+            ctx.translate(offsetX, offsetY);
+            ctx.scale(mapScale, mapScale);
+
+            // 更新玩家
+            for (let player of players) {
+                player.update();
+            }
+
+            // 更新激光（移除过期的残影）
+            bullets = bullets.filter(laser => laser.update());
+            updateBounceEffects();
+
+            // 绘制墙体
+            for (let wall of walls) {
+                wall.draw();
+            }
+
+            drawBounceEffects();
+
+            ctx.restore();
+
+            // 绘制玩家
+            for (let player of players) {
+                player.draw();
+            }
+
+            // 绘制激光
+            for (let laser of bullets) {
+                laser.draw();
+            }
+
+            // 更新UI
+            document.getElementById('p1Health').textContent = players[0].health;
+            document.getElementById('p1Ammo').textContent = players[0].ammo;
+            document.getElementById('p2Health').textContent = players[1].health;
+            document.getElementById('p2Ammo').textContent = players[1].ammo;
+
+            // 检查游戏结束
+            if (!players[0].alive) {
+                ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#fff';
+                ctx.font = '48px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('玩家2获胜！', canvas.width / 2, canvas.height / 2);
+            } else if (!players[1].alive) {
+                ctx.fillStyle = 'rgba(0, 255, 255, 0.5)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#fff';
+                ctx.font = '48px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('玩家1获胜！', canvas.width / 2, canvas.height / 2);
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 启动游戏
+        gameLoop();
+    </script>
+</body>
+</html>
+
